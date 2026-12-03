@@ -1,0 +1,6 @@
+import { describe, expect, it } from 'vitest';
+import { compareFa, digits, fa, gregorianToJalali } from './fa';
+describe('ابزارهای فارسی',()=>{it('ارقام فارسی و عربی را تبدیل و دوباره فارسی می‌کند',()=>{expect(digits('۱۴۰۴/٠٥/۰۳')).toBe('1404/05/03');expect(fa(12.5)).toBe('۱۲٫۵')});it('تاریخ میلادی را بدون Intl به شمسی تبدیل می‌کند',()=>{expect(gregorianToJalali(2025,3,21)).toEqual([1404,1,1])});it('مرتب‌سازی فارسی ترتیب الفبایی را رعایت می‌کند',()=>{expect(['پ','ب','ا'].sort(compareFa)).toEqual(['ا','ب','پ'])})});
+
+import { isValidJalaliDate } from '../domain';
+describe('اعتبارسنجی تاریخ جلالی',()=>{it('روزهای ماه‌های شمسی را دقیق کنترل می‌کند',()=>{expect(isValidJalaliDate('۱۴۰۰/۰۱/۳۱')).toBe(true);expect(isValidJalaliDate('۱۴۰۰/۰۷/۳۰')).toBe(true);expect(isValidJalaliDate('۱۴۰۰/۰۷/۳۱')).toBe(false);expect(isValidJalaliDate('۱۴۰۰/۱۲/۳۰')).toBe(false)});it('اسفند سال کبیسه را می‌پذیرد',()=>{expect(isValidJalaliDate('۱۳۹۹/۱۲/۳۰')).toBe(true);expect(isValidJalaliDate('۱۳۹۹/۱۲/۳۱')).toBe(false)});it('قالب‌های نامعتبر را رد می‌کند',()=>{expect(isValidJalaliDate('۱۴۰۰/۱۳/۰۱')).toBe(false);expect(isValidJalaliDate('۱۴۰۰/۰۲/۳۲')).toBe(false);expect(isValidJalaliDate('۱۴۰۰-۰۲-۰۳')).toBe(true)})});

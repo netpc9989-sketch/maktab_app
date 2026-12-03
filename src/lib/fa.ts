@@ -1,0 +1,3 @@
+export { digits, fa, normalize, today, currentYear, gregorianToJalali, yearLabel } from '../domain';
+const alphabet='ا آ ب پ ت ث ج چ ح خ د ذ ر ز ژ س ش ص ض ط ظ ع غ ف ق ک گ ل م ن و ه ی';
+export function compareFa(a:string,b:string){try{if(typeof Intl!=='undefined'&&Intl.Collator&&Intl.Collator.supportedLocalesOf(['fa']).length>0)return new Intl.Collator('fa').compare(a,b);throw new Error('fa locale unavailable')}catch{const order=new Map(alphabet.split(' ').map((c,i)=>[c,i]));const aa=a.normalize('NFC'),bb=b.normalize('NFC');for(let i=0;i<Math.min(aa.length,bb.length);i++){const x=order.get(aa.charAt(i))??1000+(aa.codePointAt(i)??0);const y=order.get(bb.charAt(i))??1000+(bb.codePointAt(i)??0);if(x!==y)return x-y;}return aa.length-bb.length}}

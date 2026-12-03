@@ -1,0 +1,11 @@
+import { describe, expect, it } from 'vitest';
+import { emptyData, type Student, type SubjectId } from '../domain';
+import { calculate, finalScore, ranks, isValidScore, amountText } from './calc';
+const student:Student={id:'s',schoolId:'m',firstName:'علی',lastName:'رضایی',father:'حسن',className:'الف',grade:'',birth:'',studentCode:''};
+describe('محاسبات آموزشی',()=>{
+ it('دو درس اصلی به‌علاوه راه زندگی و انضباط را محاسبه می‌کند',()=>{const data=emptyData();data.students=[student];data.enrollments=[{studentId:'s',year:'1403-1404',subjects:['01','06']}];data.records=[{studentId:'s',year:'1403-1404',subjectId:'01',scores:{first:18,second:16}},{studentId:'s',year:'1403-1404',subjectId:'06',scores:{first:20,second:18}},{studentId:'s',year:'1403-1404',subjectId:'04',scores:{first:14,second:15}},{studentId:'s',year:'1403-1404',subjectId:'05',scores:{first:20,second:20}}];const result=calculate(data,student,'1403-1404');expect(result.rows.map(r=>r.id)).toEqual(['01','06','04','05']);expect(result.complete).toBe(true);expect(result.average).toBe(17.63);});
+ it('صفر مجاز و نمره ناقص میانگین نهایی ندارد',()=>{expect(finalScore({first:0,second:0})).toBe(0);expect(finalScore({})).toBeNull();expect(isValidScore('0')).toBe(true);expect(isValidScore('20.1')).toBe(false)});
+ it('رتبه مساوی رقابتی و فقط بین مجموعه درس‌های یکسان است',()=>{const items=[{id:'a',subjects:['01','06'] as SubjectId[],average:18,complete:true},{id:'b',subjects:['01','06'] as SubjectId[],average:18,complete:true},{id:'c',subjects:['01','06'] as SubjectId[],average:15,complete:true},{id:'d',subjects:['01'] as SubjectId[],average:20,complete:true},{id:'e',subjects:['01','06'] as SubjectId[],average:null,complete:false}];const result=ranks(items);expect(result.get('a')).toBe(1);expect(result.get('b')).toBe(1);expect(result.get('c')).toBe(3);expect(result.get('d')).toBe(1);expect(result.has('e')).toBe(false)});
+ it('چند ردیف حفظ و صفحه‌ها را به ترتیب جداگانه چاپ می‌کند',()=>{expect(amountText({kind:'hifz',rows:[{juz:1,toJuz:5},{juz:30,fromPage:5,toPage:12}]},'03')).toBe('جزء ۱ تا ۵\nجزء ۳۰ — صفحه ۵ تا ۱۲')});
+ it('چاپ مقدار ناقص را جعل نمی‌کند و سطح تجوید را می‌سازد',()=>{expect(amountText({kind:'noorani',from:3},'01')).toBe('—');expect(amountText({kind:'tajweed',level:3,lesson:'وقف'},'06')).toBe('سطح ۳ (درس وقف)')});
+});

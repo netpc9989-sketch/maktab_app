@@ -1,0 +1,114 @@
+.print-card { direction: rtl; font-size: 12px; line-height: 1.55; color: #111; border: 4px double #333; overflow: visible; }
+.print-box { border: 1px solid #555; padding: 8px; min-width: 0; overflow-wrap: anywhere; }
+.print-photo { height: 112px; padding: 0; }
+.print-table { font-size: 11px; line-height: 1.45; }
+.print-table .amount-cell { white-space: pre-line; }
+.print-table th, .print-table td { border: 1px solid #555; padding: 5px 4px; overflow-wrap: anywhere; vertical-align: middle; }
+.print-table th { background: #eee; font-weight: 800; }
+.print-table tbody tr { min-height: 35px; }
+.print-certificate { padding: 6px 4px; border-bottom: 1px solid #aaa; }
+@media print {
+  html, html[data-mode], html.dark { color-scheme: light !important; background: #fff !important; }
+  html, body, #root { overflow: visible !important; background: white !important; color: black !important; font-family: 'Vazirmatn Variable', 'Vazirmatn', sans-serif !important; }
+  body * { visibility: hidden !important; }
+  .print-stack, .print-stack * { visibility: visible !important; }
+  .stats-print, .stats-print * { visibility: visible !important; }
+  .print-stack { display: block !important; position: absolute !important; inset: 0 auto auto 0 !important; width: 100% !important; }
+  .stats-print { display: block !important; position: absolute !important; inset: 0 auto auto 0 !important; width: 100% !important; color: #000 !important; background: #fff !important; }
+  .stats-print * { color: #000 !important; box-shadow: none !important; background-color: #fff !important; border-color: #777 !important; }
+  .print-card { display: block !important; width: 100% !important; max-width: none !important; min-height: 0 !important; margin: 0 !important; padding: 5mm !important; border: 4px double #222 !important; border-radius: 0 !important; background: white !important; color: black !important; box-shadow: none !important; overflow: visible !important; break-inside: avoid; break-after: page; page-break-after: always; print-color-adjust: exact; -webkit-print-color-adjust: exact; font-size: clamp(7pt, 0.85vw, 10pt); }
+  .print-card.print-card-last { break-after: auto; page-break-after: auto; }
+  .print-head { display: grid !important; grid-template-columns: 1.1fr 1.4fr 30mm !important; gap: 2mm !important; }
+  .print-photo { height: 35mm !important; }
+  .print-box { padding: 2mm !important; }
+  .print-table { font-size: 9pt !important; }
+  .print-table th, .print-table td { padding: 1mm !important; }
+  .print-table tbody tr { min-height: 9mm !important; break-inside: avoid; }
+  .print-bottom { display: grid !important; grid-template-columns: 1.5fr 1fr !important; gap: 2mm !important; }
+  .print-signatures { display: grid !important; grid-template-columns: repeat(3, 1fr) !important; }
+}
+
+.student-list-print { direction: rtl; color: #111; }
+.student-list-table th,
+.student-list-table td { border: 1px solid #737373; padding: 6px 5px; vertical-align: middle; overflow-wrap: anywhere; }
+.student-list-table thead th { background: #e9edf2; font-weight: 800; }
+
+@media print {
+    .student-list-print,
+  .student-list-print * { visibility: visible !important; }
+  .student-list-print { display: block !important; position: absolute !important; inset: 0 auto auto 0 !important; width: 100% !important; margin: 0 !important; padding: 0 !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; background: #fff !important; color: #000 !important; }
+  .print-hidden { display: none !important; visibility: hidden !important; }
+  .student-list-print .student-report-header { margin-bottom: 5mm !important; break-inside: avoid; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .student-list-table-wrap { overflow: visible !important; }
+  .student-list-table { width: 100% !important; table-layout: auto !important; font-size: 7.5pt !important; }
+  .student-list-table thead { display: table-header-group; }
+  .student-list-table tfoot { display: table-footer-group; }
+  .student-list-table tr { break-inside: avoid !important; page-break-inside: avoid !important; }
+  .student-list-table th,
+  .student-list-table td { padding: 1.4mm 1mm !important; border-color: #777 !important; color: #000 !important; }
+  .student-list-print footer { break-inside: avoid; }
+}
+@media print {
+  .student-list-table tr[data-selected='false'] { display: none !important; }
+}
+
+/* Dedicated, adaptive student-list report layout. */
+.student-list-print { --report-font-size: 8pt; }
+.student-list-table { width: 100%; table-layout: fixed; font-size: var(--report-font-size); line-height: 1.35; }
+.student-list-table th,
+.student-list-table td { padding: 5px 4px; overflow-wrap: anywhere; word-break: normal; }
+.student-list-table th { background: var(--tpl-soft, #eaf0f7); color: var(--tpl-ink, #17365d); font-weight: 800; }
+.student-list-table tbody tr:nth-child(even) { background: var(--tpl-zebra, #f7f9fc); }
+.student-list-table tbody tr:hover { background: var(--tpl-soft, #edf3fb); }
+@media print {
+      .student-list-print { font-size: var(--report-font-size) !important; }
+  .student-list-print .student-report-header { padding: 3mm !important; margin-bottom: 3mm !important; }
+  .student-list-print .student-report-header h2 { font-size: 15pt !important; }
+  .student-list-table { width: 100% !important; table-layout: fixed !important; font-size: var(--report-font-size) !important; line-height: 1.25 !important; }
+  .student-list-table col:not(.print-hidden) { width: auto !important; }
+  .student-list-table thead { display: table-header-group !important; }
+  .student-list-table tbody tr { break-inside: avoid !important; page-break-inside: avoid !important; }
+  .student-list-table th, .student-list-table td { padding: 1.1mm .8mm !important; border: .25mm solid var(--tpl-line, #aeb8c4) !important; color: #17202b !important; }
+  .student-list-table th { background: var(--tpl-soft, #eaf0f7) !important; color: var(--tpl-ink, #17365d) !important; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .student-list-table tbody tr:nth-child(even) { background: var(--tpl-zebra, #f7f9fc) !important; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .student-list-print footer { margin-top: 3mm !important; padding-top: 2mm !important; color: #475569 !important; }
+}
+
+/* ===== Professional student-list letterheads ===== */
+.lh { position: relative; direction: rtl; color: var(--tpl-ink); print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+.lh-bismillah { text-align: center; font-weight: 800; font-size: 1.05em; letter-spacing: .02em; margin-bottom: .35rem; color: var(--tpl-accent); }
+.lh-grid { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: .75rem; }
+.lh-logo { width: 4rem; height: 4rem; object-fit: contain; border-radius: .6rem; background: #fff; padding: .2rem; border: 1px solid var(--tpl-line); }
+.lh-logo-fallback { display: grid; place-items: center; width: 4rem; height: 4rem; border-radius: 50%; font-weight: 900; font-size: 1.5rem; color: #fff; background: var(--tpl-accent); }
+.lh-title { text-align: center; }
+.lh-title h2 { margin: 0; font-weight: 900; font-size: 1.55em; line-height: 1.4; color: var(--tpl-accent); }
+.lh-title p { margin: .15rem 0 0; font-weight: 700; }
+.lh-meta { font-size: .78em; line-height: 1.9; }
+.lh-meta b { color: var(--tpl-accent); }
+.lh-chips { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .6rem; }
+.lh-chip { display: inline-flex; align-items: center; gap: .35rem; padding: .15rem .7rem; border-radius: 999px; font-size: .75em; font-weight: 700; background: var(--tpl-soft); border: 1px solid var(--tpl-line); }
+.lh-chip strong { color: var(--tpl-accent); }
+.lh--official { border-top: 6px solid var(--tpl-accent); border-bottom: 2px solid var(--tpl-gold); padding: .8rem .6rem .7rem; background: linear-gradient(180deg, var(--tpl-soft), #fff 70%); }
+.lh--official::before { content: ''; position: absolute; inset: 0 0 auto 0; height: 2px; background: var(--tpl-gold); top: 8px; }
+.lh--islamic { border: 2px solid var(--tpl-gold); outline: 2px solid var(--tpl-accent); outline-offset: -7px; padding: 1.1rem .9rem .8rem; background: var(--tpl-soft); border-radius: .5rem; }
+.lh--modern { padding: .9rem 1rem .8rem 0; border-right: 10px solid var(--tpl-accent); background: var(--tpl-soft); border-radius: .4rem; }
+.lh--modern .lh-title { text-align: right; }
+.lh--modern .lh-grid { grid-template-columns: auto 1fr auto; }
+.lh--classic { border: 3px double var(--tpl-accent); padding: .9rem .8rem; background: #fffdf9; }
+.lh--classic .lh-title h2 { font-family: 'Vazirmatn Variable', serif; letter-spacing: .01em; }
+.lh--minimal { padding: .3rem 0 .7rem; border-bottom: 2px solid var(--tpl-accent); }
+.lh--minimal .lh-title { text-align: right; }
+.lh--minimal .lh-grid { grid-template-columns: auto 1fr auto; }
+.lh-signatures { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.5rem; margin-top: 1.6rem; text-align: center; font-size: .78em; font-weight: 700; break-inside: avoid; }
+.lh-signatures div { border-top: 1px dashed var(--tpl-line); padding-top: .4rem; min-height: 3.2rem; color: var(--tpl-ink); }
+.lh-footer { margin-top: .9rem; padding-top: .5rem; border-top: 2px solid var(--tpl-accent); display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem; font-size: .7em; color: #475569; break-inside: avoid; }
+.student-list-table.density-compact th, .student-list-table.density-compact td { padding-top: 2px; padding-bottom: 2px; }
+.student-list-table.density-relaxed th, .student-list-table.density-relaxed td { padding-top: 9px; padding-bottom: 9px; }
+.student-list-table td.cell-num, .student-list-table th.cell-num { text-align: center; }
+@media print {
+  .lh-logo, .lh-logo-fallback { width: 15mm; height: 15mm; }
+  .student-list-table.density-compact th, .student-list-table.density-compact td { padding: .5mm .8mm !important; }
+  .student-list-table.density-relaxed th, .student-list-table.density-relaxed td { padding: 2.3mm .8mm !important; }
+  .student-list-print { border: 0 !important; padding: 0 !important; }
+  .lh-footer { margin-top: 3mm; }
+}
