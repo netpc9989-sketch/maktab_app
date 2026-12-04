@@ -1,4 +1,4 @@
-import { get, set } from 'idb-keyval';
+import { del, get, keys, set } from 'idb-keyval';
 import { currentYear, defaultSettings, emptyData, newId, type Amount, type Data, type MainSubjectId, type RecordEntry, type SubjectId } from '../domain';
 const KEY='maktab-management-v3';const SNAPSHOT_KEY='maktab-management-v4-snapshot';const DAMAGED_MARKER='maktab-management-v3-damaged-copy-created';const IMAGE_KEY='maktab-management-images-v3';const LOCAL_PREFIX='maktab-local:';const OLD_KEYS=['maktab-results-v2','maktab-results-v1'];
 
@@ -68,3 +68,5 @@ export async function saveData(data:Data){if(!validData(data))throw new Error('�
 async function attachImagesFromSnapshot(snapshot:Snapshot):Promise<Data>{return{...snapshot.data,schools:snapshot.data.schools.map(s=>({...s,...(typeof snapshot.images[`school:${s.id}`]==='string'?{logo:snapshot.images[`school:${s.id}`]}:{})})),students:snapshot.data.students.map(s=>({...s,...(typeof snapshot.images[`student:${s.id}`]==='string'?{photo:snapshot.images[`student:${s.id}`]}:{})}))};}
 export async function beforeRestore(data:Data){const{clean,images}=splitImages(data);await writeStore(`maktab-before-restore-${newId()}`,{format:4,savedAt:Date.now(),data:clean,images});}
 export async function emergencySnapshot(){try{const snapshot=await readSnapshot();if(snapshot)return{version:3,data:await attachImagesFromSnapshot(snapshot)};const raw=await readStore(KEY);if(raw===undefined)return{version:3,warning:'No saved data was found.'};if(validData(raw))return{version:3,data:await attachImages(raw)};return{version:3,raw}}catch(error){return{version:3,error:error instanceof Error?error.message:'Storage could not be read.'}}}
+/** پاک‌کردن همهٔ اطلاعات برنامه از این گوشی (برای ورود با حساب مکتب دیگر). کلیدهای اشتراک دست‌نخورده می‌مانند. */
+export async function wipeAllData():Promise<void>{try{const all=await keys();await Promise.all(all.filter(k=>typeof k==='string'&&k.startsWith('maktab')).map(k=>del(k)))}catch{/* IndexedDB can be unavailable. */}try{const names:string[]=[];for(let i=0;i<localStorage.length;i++){const name=localStorage.key(i);if(name&&(name.startsWith(LOCAL_PREFIX)||name.startsWith('maktab-')))names.push(name)}names.forEach(name=>localStorage.removeItem(name))}catch{/* LocalStorage can be disabled. */}}

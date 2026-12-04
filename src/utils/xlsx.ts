@@ -124,6 +124,8 @@ export type XlsxOptions = {
   accent?: string;
   /** Page orientation of the printed sheet. Defaults to landscape when there are more than 7 columns. */
   orientation?: 'portrait' | 'landscape';
+  /** Short signature text (e.g. "مسئول شهرستان: نام") printed at the bottom of every page. */
+  footerNote?: string;
 };
 
 function safeHex(value: string | undefined, fallback: string): string {
@@ -152,6 +154,7 @@ export function createXlsx({
   freezeRows = headerRow,
   accent,
   orientation,
+  footerNote,
 }: XlsxOptions): Blob {
   const safeSheetName = sheetName.replace(/[\\/?*:[\]]/g, ' ').trim().slice(0, 31) || 'Sheet1';
   const maxColumns = Math.max(1, ...rows.map((row) => row.length));
@@ -215,7 +218,7 @@ export function createXlsx({
     { name: 'xl/workbook.xml', data: encoder.encode(`${xmlHead}<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><bookViews><workbookView/></bookViews><sheets><sheet name="${xmlEscape(safeSheetName)}" sheetId="1" r:id="rId1"/></sheets><definedNames>${definedNames}</definedNames><calcPr calcId="191029"/></workbook>`) },
     { name: 'xl/_rels/workbook.xml.rels', data: encoder.encode(`${xmlHead}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`) },
     { name: 'xl/styles.xml', data: encoder.encode(styles) },
-    { name: 'xl/worksheets/sheet1.xml', data: encoder.encode(`${xmlHead}<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0" rightToLeft="1" showGridLines="0" zoomScale="100" tabSelected="1">${pane}</sheetView></sheetViews><sheetFormatPr defaultRowHeight="26"/><cols>${widths}</cols><sheetData>${sheetRows}</sheetData>${autoFilter}${mergeXml}<printOptions horizontalCentered="1"/><pageMargins left="0.3" right="0.3" top="0.5" bottom="0.6" header="0.2" footer="0.25"/><pageSetup paperSize="9" orientation="${pageOrientation}" fitToWidth="1" fitToHeight="0"/><headerFooter><oddFooter>&amp;Cصفحه &amp;P از &amp;N</oddFooter></headerFooter></worksheet>`) },
+    { name: 'xl/worksheets/sheet1.xml', data: encoder.encode(`${xmlHead}<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0" rightToLeft="1" showGridLines="0" zoomScale="100" tabSelected="1">${pane}</sheetView></sheetViews><sheetFormatPr defaultRowHeight="26"/><cols>${widths}</cols><sheetData>${sheetRows}</sheetData>${autoFilter}${mergeXml}<printOptions horizontalCentered="1"/><pageMargins left="0.3" right="0.3" top="0.5" bottom="0.6" header="0.2" footer="0.25"/><pageSetup paperSize="9" orientation="${pageOrientation}" fitToWidth="1" fitToHeight="0"/><headerFooter><oddFooter>${footerNote?.trim() ? `&amp;R ${xmlEscape(footerNote.trim().slice(0, 120).replaceAll('&', '&&'))}` : ''}&amp;Cصفحه &amp;P از &amp;N</oddFooter></headerFooter></worksheet>`) },
   ];
   return createZip(files);
 }

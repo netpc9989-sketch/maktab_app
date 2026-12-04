@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { FileSpreadsheet, Printer, RotateCcw, Search, Users } from 'lucide-react';
-import type { Data, Student, SubjectId } from '../../domain';
-import { digits, fa, normalize, subjects, subjectsFor, today, yearLabel } from '../../domain';
-import { calculate, ranks } from '../../utils/calc';
+import type { Data, Signature, Student, SubjectId } from '../../domain';
+import { digits, fa, normalize, signatureOf, subjects, subjectsFor, today, yearLabel } from '../../domain';
+import { calculate, calculateTerm, ranks, scopeLabels, termLabels, type TermScope } from '../../utils/calc';
+import SignatureEditor from '../../components/SignatureEditor';
 import { createXlsx } from '../../utils/xlsx';
 import { printCurrentDocument, saveFile } from '../../lib/platform';
 
@@ -12,6 +13,7 @@ type Props = {
   defaultYear: string;
   onSchoolChange: (schoolId: string) => void;
   onYearChange: (year: string) => void;
+  onSignatureChange: (signature: Signature) => void;
 };
 
 type BaseColumn = 'row' | 'firstName' | 'lastName' | 'father' | 'grade' | 'className' | 'studentCode' | 'birth';
@@ -51,13 +53,13 @@ function tint(hex: string, amount: number): string {
 
 type Prefs = {
   templateId: TemplateId; orientation: OrientationPref; density: Density;
-  bismillah: boolean; signatures: boolean; chips: boolean; includeScores: boolean; includeSummary: boolean;
+  bismillah: boolean; signatures: boolean; chips: boolean; includeScores: boolean; includeSummary: boolean; scope: TermScope;
   columns: Record<BaseColumn, boolean>; reportTitle: string;
 };
 const PREFS_KEY = 'maktab-export-prefs-v2';
 const defaultPrefs: Prefs = {
   templateId: 'official', orientation: 'auto', density: 'normal', bismillah: true, signatures: true, chips: true,
-  includeScores: false, includeSummary: true, reportTitle: 'فهرست دانش‌آموزان',
+  includeScores: false, includeSummary: true, scope: 'all', reportTitle: 'فهرست دانش‌آموزان',
   columns: { row: true, firstName: true, lastName: true, father: true, grade: true, className: true, studentCode: true, birth: true },
 };
 function loadPrefs(): Prefs {
@@ -66,6 +68,7 @@ function loadPrefs(): Prefs {
     if (!raw || typeof raw !== 'object') return defaultPrefs;
     const merged = { ...defaultPrefs, ...raw, columns: { ...defaultPrefs.columns, ...(raw.columns ?? {}) } };
     if (!(merged.templateId in templates)) merged.templateId = 'official';
+    if (!(merged.scope in scopeLabels)) merged.scope = 'all';
     if (!Object.values(merged.columns).some(Boolean)) merged.columns = defaultPrefs.columns;
     return merged;
   } catch { return defaultPrefs; }
@@ -78,12 +81,16 @@ function schoolName(data: Data, id: string): string {
   return data.schools.find((school) => school.id === id)?.name ?? '';
 }
 
+function signatureLine(signature: Signature): string {
+  return [signature.title.trim(), signature.name.trim()].filter(Boolean).join(': ');
+}
+
 function validYear(value: string): boolean {
   const match = /^(\d{4})-(\d{4})$/.exec(value);
   return !!match && Number(match[2]) === Number(match[1]) + 1;
 }
 
-export default function StudentExport({ data, defaultSchoolId, defaultYear, onSchoolChange, onYearChange }: Props) {
+export default function StudentExport({ data, defaultSchoolId, defaultYear, onSchoolChange, onYearChange, onSignatureChange }: Props) {
   const [prefs, setPrefs] = useState<Prefs>(loadPrefs);
   const [schoolId, setSchoolId] = useState(defaultSchoolId || '');
   const [year, setYear] = useState(defaultYear);
@@ -100,7 +107,9 @@ export default function StudentExport({ data, defaultSchoolId, defaultYear, onSc
   const [selectedSubjects, setSelectedSubjects] = useState<SubjectId[]>(['01', '02', '03', '06']);
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
-  const { templateId, orientation: orientationPref, density, bismillah, signatures, chips, includeScores, includeSummary, columns, reportTitle } = prefs;
+  const { templateId, orientation: orientationPref, density, bismillah, signatures, chips, includeScores, includeSummary, scope, columns, reportTitle } = prefs;
+  const signature = signatureOf(data.settings);
+  const termResult = (student: Student) => (scope === 'all' ? calculate(data, student, year) : calculateTerm(data, student, year, scope));
   const update = (patch: Partial<Prefs>) => setPrefs((current) => ({ ...current, ...patch }));
   useEffect(() => { try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch { /* Preferences simply are not remembered. */ } }, [prefs]);
   const template = templates[templateId];
@@ -147,22 +156,23 @@ export default function StudentExport({ data, defaultSchoolId, defaultYear, onSc
   const chosenPositions = useMemo(() => new Map(chosenStudents.map((student, index) => [student.id, index])), [chosenStudents]);
   const rankMap = useMemo(
     () => ranks(filteredStudents.map((student) => {
-      const result = calculate(data, student, year);
+      const result = termResult(student);
       return { id: student.id, subjects: subjectsFor(student, year, data.enrollments), average: result.average, complete: result.complete };
     })),
-    [data, filteredStudents, year],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [data, filteredStudents, year, scope],
   );
 
   const selectedBaseColumns = baseColumns.filter((column) => columns[column.id]);
   const selectedScoreSubjects = subjects.filter((subject) => selectedSubjects.includes(subject.id));
-  const scoreColumnCount = includeScores ? selectedScoreSubjects.length * 4 + (includeSummary ? 2 : 0) : 0;
+  const scoreColumnCount = includeScores ? selectedScoreSubjects.length * (scope === 'all' ? 4 : 1) + (includeSummary ? 2 : 0) : 0;
   const reportColumnCount = selectedBaseColumns.length + scoreColumnCount;
   const autoOrientation: 'portrait' | 'landscape' = reportColumnCount > 7 ? 'landscape' : 'portrait';
   const printOrientation: 'portrait' | 'landscape' = orientationPref === 'auto' ? autoOrientation : orientationPref;
   const reportFontSize = reportColumnCount > 15 ? '6.5pt' : reportColumnCount > 10 ? '7pt' : reportColumnCount > 7 ? '8pt' : '9pt';
   const outputColumns: { header: string; align: 'right' | 'center'; width: number }[] = [
     ...selectedBaseColumns.map((column) => ({ header: column.label, align: column.align, width: column.id === 'lastName' ? 1.5 : column.id === 'row' ? 0.6 : column.id === 'father' || column.id === 'firstName' ? 1.2 : 1 })),
-    ...(includeScores ? selectedScoreSubjects.flatMap((subject) => ['اول', 'دوم', 'تابستان', 'نهایی'].map((term) => ({ header: `${subject.name} · ${term}`, align: 'center' as const, width: 0.65 }))) : []),
+    ...(includeScores ? selectedScoreSubjects.flatMap((subject) => (scope === 'all' ? ['اول', 'دوم', 'تابستان', 'نهایی'] : [termLabels[scope]]).map((term) => ({ header: `${subject.name} · ${term}`, align: 'center' as const, width: scope === 'all' ? 0.65 : 1 }))) : []),
     ...(includeScores && includeSummary ? [{ header: 'معدل', align: 'center' as const, width: 0.7 }, { header: 'رتبه', align: 'center' as const, width: 0.6 }] : []),
   ];
   const outputHeaders = outputColumns.map((column) => column.header);
@@ -170,7 +180,7 @@ export default function StudentExport({ data, defaultSchoolId, defaultYear, onSc
 
   /** Cell values for one student. `numeric` gives real numbers for Excel, otherwise Persian-digit text for the sheet. */
   function studentValues(student: Student, index: number, numeric = false): (string | number)[] {
-    const result = calculate(data, student, year);
+    const result = termResult(student);
     const num = (value: number | null | undefined): string | number => (value === null || value === undefined ? '' : numeric ? value : fa(value));
     const values: (string | number)[] = [];
     for (const column of selectedBaseColumns) {
@@ -188,7 +198,8 @@ export default function StudentExport({ data, defaultSchoolId, defaultYear, onSc
     if (includeScores) {
       for (const subject of selectedScoreSubjects) {
         const row = result.rows.find((item) => item.id === subject.id);
-        values.push(num(row?.record?.scores.first), num(row?.record?.scores.second), num(row?.record?.scores.summer), num(row?.score));
+        if (scope === 'all') values.push(num(row?.record?.scores.first), num(row?.record?.scores.second), num(row?.record?.scores.summer), num(row?.score));
+        else values.push(num(row?.score));
       }
       if (includeSummary) values.push(num(result.average), num(rankMap.get(student.id)));
     }
@@ -223,17 +234,17 @@ export default function StudentExport({ data, defaultSchoolId, defaultYear, onSc
       const rows: unknown[][] = [
         [reportTitle || 'فهرست دانش‌آموزان'],
         [`مکتب: ${reportSchoolName}${reportTeacher ? ` · استاد: ${reportTeacher}` : ''}`],
-        [`سال تحصیلی: ${yearLabel(year)} · پایه: ${grade || 'همه'} · کلاس: ${className || 'همه'}`],
+        [`سال تحصیلی: ${yearLabel(year)} · پایه: ${grade || 'همه'} · کلاس: ${className || 'همه'}${includeScores && scope !== 'all' ? ` · ${termLabels[scope]}` : ''}`],
         [`تاریخ تهیه: ${generatedAt} · تعداد دانش‌آموزان: ${fa(chosenStudents.length)}`],
         outputHeaders,
         ...chosenStudents.map((student, index) => studentValues(student, index, true)),
       ];
       const widths = [
         ...selectedBaseColumns.map((column) => column.width),
-        ...(includeScores ? selectedScoreSubjects.flatMap(() => [9, 9, 9, 9]) : []),
+        ...(includeScores ? selectedScoreSubjects.flatMap(() => (scope === 'all' ? [9, 9, 9, 9] : [11])) : []),
         ...(includeScores && includeSummary ? [10, 8] : []),
       ];
-      const blob = createXlsx({ rows, columnWidths: widths, sheetName: 'فهرست دانش‌آموزان', headerRow: 5, freezeRows: 5, accent: template.accent.slice(1), orientation: printOrientation });
+      const blob = createXlsx({ rows, columnWidths: widths, sheetName: 'فهرست دانش‌آموزان', headerRow: 5, freezeRows: 5, accent: template.accent.slice(1), orientation: printOrientation, ...(signatures ? { footerNote: signatureLine(signature) } : {}) });
       const result = await saveFile(blob, `فهرست-دانش‌آموزان-${year}.xlsx`);
       if (result.cancelled) setNotice('ذخیره لغو شد.');
       else setNotice('');
@@ -296,6 +307,12 @@ export default function StudentExport({ data, defaultSchoolId, defaultYear, onSc
         <label className="text-sm font-bold">کلاس
           <select data-testid="export-class" value={className} onChange={(event) => setClassName(event.target.value)} className={fieldClass}><option value="">همه کلاس‌ها</option>{classes.map((item) => <option key={item}>{item}</option>)}</select>
         </label>
+        <label className="text-sm font-bold">نوبت نمرات
+          <select data-testid="export-scope" value={scope} onChange={(event) => { const next = event.target.value as TermScope; update(next === 'all' ? { scope: next } : { scope: next, includeScores: true }); }} className={fieldClass}>
+            <option value="all">همه نوبت‌ها (سالانه)</option>
+            {(Object.keys(termLabels) as (keyof typeof termLabels)[]).map((id) => <option key={id} value={id}>{termLabels[id]}</option>)}
+          </select>
+        </label>
         <label className="relative text-sm font-bold sm:col-span-2">جستجو
           <Search size={17} className="pointer-events-none absolute right-3 top-9 text-slate-400" />
           <input data-testid="export-search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="نام، نام خانوادگی، نام پدر یا کد دانش‌آموز" className={`${fieldClass} pe-10`} />
@@ -320,6 +337,7 @@ export default function StudentExport({ data, defaultSchoolId, defaultYear, onSc
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               {subjects.map((subject) => <label key={subject.id} className="option-chip"><input type="checkbox" checked={selectedSubjects.includes(subject.id)} onChange={(event) => setSelectedSubjects((current) => event.target.checked ? [...current, subject.id] : current.filter((id) => id !== subject.id))} />{subject.name}</label>)}
             </div>
+            {scope !== 'all' && <p className="rounded-xl bg-indigo-50 px-3 py-2 text-xs leading-6 text-indigo-900 dark:bg-indigo-950/40 dark:text-indigo-200">فقط نمرهٔ «{termLabels[scope]}» درج می‌شود؛ معدل و رتبه هم بر پایهٔ همین نوبت حساب می‌شود.</p>}
             {toggle('افزودن معدل و رتبه معتبر', includeSummary, (value) => update({ includeSummary: value }))}
             <p className="text-xs leading-6 text-slate-500">نمره‌های ثبت‌نشده خالی می‌مانند. معدل و رتبه فقط وقتی شرایط محاسبه معتبر باشد درج می‌شود.</p>
           </div>}
@@ -364,6 +382,8 @@ export default function StudentExport({ data, defaultSchoolId, defaultYear, onSc
         </section>
       </div>
 
+      <SignatureEditor className="print-hidden" value={signature} onChange={onSignatureChange} />
+
       <div className="print-hidden flex flex-wrap items-center justify-between gap-2 rounded-xl border border-indigo-100 bg-indigo-50 px-4 py-3 text-sm dark:border-indigo-900 dark:bg-indigo-950/40">
         <div className="flex items-center gap-2 font-bold"><Users size={18} /><span>انتخاب‌شده: {fa(chosenStudents.length)} از {fa(filteredStudents.length)} دانش‌آموز · چاپ {printOrientation === 'landscape' ? 'افقی' : 'عمودی'}</span></div>
         <label className="flex min-h-10 items-center gap-2"><input type="checkbox" checked={allVisibleSelected} onChange={(event) => toggleVisibleSelection(event.target.checked)} />انتخاب همه موارد نمایش‌داده‌شده</label>
@@ -388,6 +408,7 @@ export default function StudentExport({ data, defaultSchoolId, defaultYear, onSc
             <span className="lh-chip">تعداد: <strong>{fa(chosenStudents.length)}</strong></span>
             <span className="lh-chip">پایه: <strong>{grade || 'همه'}</strong></span>
             <span className="lh-chip">{reportClass}</span>
+            {includeScores && scope !== 'all' && <span className="lh-chip">{termLabels[scope]}</span>}
           </div>}
         </header>
 
@@ -401,7 +422,7 @@ export default function StudentExport({ data, defaultSchoolId, defaultYear, onSc
             </tbody>
           </table>
         </div>
-        {signatures && <div className="lh-signatures"><div>استاد مکتب{reportTeacher ? <><br /><span className="font-normal">{reportTeacher}</span></> : null}</div><div>مدیر / مسئول مکتب</div><div>مهر و امضا</div></div>}
+        {signatures && <div className="lh-signatures"><div>استاد مکتب{reportTeacher ? <><br /><span className="font-normal">{reportTeacher}</span></> : null}</div><div>مدیر / مسئول مکتب</div><div data-testid="list-signature">{signature.title || 'مسئول شهرستان/بخش'}{signature.name ? <><br /><span className="font-normal">{signature.name}</span></> : null}<br /><span className="font-normal">مهر و امضا</span></div></div>}
         <footer className="lh-footer"><span>سامانه مدیریت مکاتب</span><span>{reportSchoolName} · {yearLabel(year)}</span><span>تعداد ردیف‌ها: {fa(chosenStudents.length)} · تهیه‌شده در {generatedAt}</span></footer>
       </div>
 

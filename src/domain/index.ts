@@ -8,13 +8,16 @@ export type Amount = { kind: 'noorani' | 'reading' | 'hifz' | 'book' | 'tajweed'
 export type Scores = { first?: number; second?: number; summer?: number };
 export type RecordEntry = { studentId: string; year: string; subjectId: SubjectId; amount?: Amount; scores: Scores; note?: string };
 export type Enrollment = { studentId: string; year: string; subjects: MainSubjectId[] };
-export type Settings = { passing: number; method: 'average' | 'latest'; showRank: boolean; subjectSettings: Record<SubjectId, { units: number; includeInAverage: boolean }>; onlyComplete: boolean; dark: boolean };
+export type Signature = { title: string; name: string };
+export type Settings = { signature?: Signature; passing: number; method: 'average' | 'latest'; showRank: boolean; subjectSettings: Record<SubjectId, { units: number; includeInAverage: boolean }>; onlyComplete: boolean; dark: boolean };
 export type Data = { version: 3; schools: School[]; students: Student[]; enrollments: Enrollment[]; records: RecordEntry[]; settings: Settings };
 export const subjects: { id: SubjectId; name: string; main?: boolean }[] = [
  { id: '01', name: 'قاعده نورانی', main: true }, { id: '02', name: 'روخوانی قرآن کریم', main: true }, { id: '03', name: 'حفظ', main: true }, { id: '06', name: 'تجوید', main: true }, { id: '04', name: 'کتاب راه زندگی' }, { id: '05', name: 'انضباط' },
 ];
 export const mainSubjects = subjects.filter((s): s is typeof s & { id: MainSubjectId } => s.main === true);
-export const defaultSettings = (): Settings => ({ passing: 10, method: 'average', showRank: false, onlyComplete: false, dark: false, subjectSettings: { '01': { units: 1, includeInAverage: true }, '02': { units: 1, includeInAverage: true }, '03': { units: 1, includeInAverage: true }, '04': { units: 1, includeInAverage: true }, '05': { units: 1, includeInAverage: true }, '06': { units: 1, includeInAverage: true } } });
+export const defaultSignature = (): Signature => ({ title: 'مسئول شهرستان/بخش', name: '' });
+export const signatureOf = (settings: Settings): Signature => ({ ...defaultSignature(), ...(settings.signature ?? {}) });
+export const defaultSettings = (): Settings => ({ signature: defaultSignature(), passing: 10, method: 'average', showRank: false, onlyComplete: false, dark: false, subjectSettings: { '01': { units: 1, includeInAverage: true }, '02': { units: 1, includeInAverage: true }, '03': { units: 1, includeInAverage: true }, '04': { units: 1, includeInAverage: true }, '05': { units: 1, includeInAverage: true }, '06': { units: 1, includeInAverage: true } } });
 export const emptyData = (): Data => ({ version: 3, schools: [], students: [], enrollments: [], records: [], settings: defaultSettings() });
 export const digits = (s: string) => s.replace(/[۰-۹]/g, d => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
 export function fa(n: number): string { return String(n).replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'.charAt(Number(d))).replace('.', '٫'); }

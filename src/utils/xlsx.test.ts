@@ -56,5 +56,10 @@ describe('ساخت فایل Excel واقعی', () => {
     expect(raw).not.toContain('<workbookView rightToLeft');
     expect(raw).toContain('FF17634B');
   });
-});
 
+  it('متن امضا را در پاورقی چاپ می‌گذارد و نمادهای ویژهٔ Excel را امن می‌کند', async () => {
+    const blob = createXlsx({ rows: [['عنوان'], ['نام'], ['علی']], headerRow: 2, footerNote: 'مسئول شهرستان/بخش: رضایی & فرزندان' });
+    const raw = new TextDecoder().decode(new Uint8Array(await blob.arrayBuffer()));
+    expect(raw).toContain('<oddFooter>&amp;R مسئول شهرستان/بخش: رضایی &amp;&amp; فرزندان&amp;C');
+  });
+});
