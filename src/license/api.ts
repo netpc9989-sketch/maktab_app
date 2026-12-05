@@ -4,6 +4,10 @@ export type LicenseInfo = {
   expires_at: string | null;
   days_left: number | null;
   offline_grace_days: number;
+  max_maktabs?: number;
+  latest_version?: string;
+  download_url?: string;
+  ota?: { version: string; min_native: string; url: string; size: number; notes: string } | null;
   contact: string;
   must_change: boolean;
   server_time: string;
@@ -77,5 +81,6 @@ export type SyncStats = {
   passed: number;
   failed: number;
   incomplete: number;
+  maktabs: number;
   by_class: { name: string; students: number; avg: number | null }[];
 };

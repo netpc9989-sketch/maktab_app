@@ -16,6 +16,7 @@ const session = (over: Partial<Session> = {}): Session => ({
   skewMs: 0,
   maxSeenAt: NOW,
   graceDays: 60,
+  maxMaktabs: 1,
   contact: '',
   mustChange: false,
   ...over,

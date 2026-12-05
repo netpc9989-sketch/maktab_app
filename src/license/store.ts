@@ -72,10 +72,14 @@ function parseSession(raw: string | null): Session | null {
       skewMs: Number(v.skewMs) || 0,
       maxSeenAt: Number(v.maxSeenAt) || 0,
       graceDays: Number(v.graceDays) > 0 ? Number(v.graceDays) : 60,
+      maxMaktabs: Number(v.maxMaktabs) >= 1 ? Math.floor(Number(v.maxMaktabs)) : 1,
       contact: String(v.contact ?? ''),
       mustChange: v.mustChange === true,
       ...(v.lock && typeof v.lock.code === 'string' ? { lock: { code: v.lock.code, message: String(v.lock.message ?? '') } } : {}),
       ...(typeof v.lastSyncAt === 'number' ? { lastSyncAt: v.lastSyncAt } : {}),
+      ...(typeof v.latestVersion === 'string' ? { latestVersion: v.latestVersion } : {}),
+      ...(typeof v.downloadUrl === 'string' ? { downloadUrl: v.downloadUrl } : {}),
+      ...(v.ota && typeof v.ota.version === 'string' && typeof v.ota.url === 'string' ? { ota: v.ota } : {}),
     };
   } catch {
     return null;
@@ -156,6 +160,7 @@ export class LicenseStore {
       skewMs: 0,
       maxSeenAt: 0,
       graceDays: 60,
+      maxMaktabs: 1,
       contact: '',
       mustChange: false,
     };
@@ -170,10 +175,15 @@ export class LicenseStore {
       skewMs: serverNow - deviceNow,
       maxSeenAt: serverNow,
       graceDays: license.offline_grace_days > 0 ? license.offline_grace_days : 60,
+      maxMaktabs: Number(license.max_maktabs) >= 1 ? Math.floor(Number(license.max_maktabs)) : 1,
       contact: license.contact,
       mustChange: license.must_change,
     };
     delete next.lock;
+    next.latestVersion = license.latest_version ?? '';
+    next.downloadUrl = license.download_url ?? '';
+    if (license.ota) next.ota = { version: license.ota.version, minNative: license.ota.min_native, url: license.ota.url, size: Number(license.ota.size) || 0, notes: license.ota.notes ?? '' };
+    else delete next.ota;
     this.session = next;
     this.persist();
     this.emit();

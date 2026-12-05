@@ -14,6 +14,7 @@ jobs:
     timeout-minutes: 45
     env:
       VITE_PANEL_URL: ${{ vars.PANEL_URL }}
+      OTA_SECRET: ${{ secrets.OTA_SECRET }}
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
@@ -26,6 +27,10 @@ jobs:
       - name: Install JavaScript dependencies and refresh lockfile
         run: npm install --no-audit --no-fund
 
+      - name: Prepare update public key
+        if: env.OTA_SECRET != ''
+        run: echo "VITE_OTA_PUBLIC_KEY=$(node scripts/ota-keys.mjs public)" >> "$GITHUB_ENV"
+
       - name: Verify application
         run: npm run verify
 
@@ -36,7 +41,7 @@ jobs:
           java-version: '21'
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v4
+        uses: android-actions/setup-android@v3
 
       - name: Install Android 16 SDK
         run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0' 'platform-tools'
@@ -54,4 +59,21 @@ jobs:
           name: modiriat-makatib-android-debug
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+          retention-days: 30
+
+      - name: Build signed update bundle
+        if: env.OTA_SECRET != ''
+        continue-on-error: true
+        run: |
+          npx vite build --config vite.ota.config.ts
+          node scripts/make-ota.mjs
+
+      - name: Upload update bundle artifact
+        if: env.OTA_SECRET != ''
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: modiriat-makatib-update-bundle
+          path: dist-ota/ota-*.json
+          if-no-files-found: warn
           retention-days: 30

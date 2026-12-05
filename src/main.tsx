@@ -1,14 +1,4 @@
-import { StrictMode } from 'react';
-import { createRoot } from 'react-dom/client';
-import './styles/index.css';
-import App from './app/App';
-import ErrorBoundary from './components/ErrorBoundary';
-import LicenseGate from './license/LicenseGate';
-import { installErrorLogging } from './lib/error-log';
-installErrorLogging();
+import { runOtaIfAvailable } from './ota/boot';
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <ErrorBoundary><LicenseGate><App /></LicenseGate></ErrorBoundary>
-  </StrictMode>,
-);
+// اگر بستهٔ به‌روزرسانیِ معتبری روی گوشی باشد همان اجرا می‌شود؛ وگرنه برنامهٔ نصب‌شده.
+void runOtaIfAvailable().then((ran) => (ran ? undefined : import('./start')));

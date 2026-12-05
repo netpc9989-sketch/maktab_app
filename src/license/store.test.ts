@@ -213,4 +213,13 @@ describe('مدیر اشتراک اپ', () => {
     const res = await store.login('m1', 'x');
     expect(res.ok).toBe(false);
   });
+
+  it('تعداد مکتب مجاز از سرور می‌آید و پیش‌فرضش یک است', async () => {
+    const withLimit = make(fakeApi({ login: loginOk(license({ max_maktabs: 3 })) }));
+    await withLimit.store.login('m1', 'secret123');
+    expect(withLimit.store.getState().session?.maxMaktabs).toBe(3);
+    const old = make(fakeApi({ login: loginOk(license()) }));
+    await old.store.login('m1', 'secret123');
+    expect(old.store.getState().session?.maxMaktabs).toBe(1);
+  });
 });

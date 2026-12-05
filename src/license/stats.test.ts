@@ -26,6 +26,7 @@ describe('آمار خلاصه برای ارسال به پنل', () => {
     expect(stats.failed).toBe(1);
     expect(stats.incomplete).toBe(1);
     expect(stats.avg).toBe(12);
+    expect(stats.maktabs).toBe(0);
     expect(stats.by_class).toEqual([
       { name: 'اول', students: 2, avg: 12 },
       { name: 'دوم', students: 1, avg: null },

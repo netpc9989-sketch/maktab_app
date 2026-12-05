@@ -14,7 +14,7 @@ describe('ارتباط با پنل', () => {
   it('درخواست را به آدرس درست و با JSON می‌فرستد', async () => {
     const calls: Call[] = [];
     const api = createApi('https://panel.example.ir', fakeFetch(async () => '{"ok":true,"synced_at":"2026-12-04T10:00:00+03:30"}', calls));
-    const res = await api.sync({ token: 't', device_id: 'd-12345678', stats: { year: '1405-1406', students: 1, classes: 1, avg: null, passed: 0, failed: 0, incomplete: 1, by_class: [] } });
+    const res = await api.sync({ token: 't', device_id: 'd-12345678', stats: { year: '1405-1406', students: 1, classes: 1, avg: null, passed: 0, failed: 0, incomplete: 1, maktabs: 1, by_class: [] } });
     expect(res.ok).toBe(true);
     expect(calls[0]?.url).toBe('https://panel.example.ir/api/sync.php');
     expect(calls[0]?.method).toBe('POST');

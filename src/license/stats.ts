@@ -21,6 +21,7 @@ export function buildSyncStats(data: Data, year: string): SyncStats {
     passed: s.passCount,
     failed: s.completeCount - s.passCount,
     incomplete: s.incompleteCount,
+    maktabs: data.schools.length,
     by_class: s.classes.slice(0, 60).map((c) => ({
       name: (c.className.trim() || 'بدون کلاس').slice(0, 40),
       students: c.count,

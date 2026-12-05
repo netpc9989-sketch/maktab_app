@@ -14,8 +14,15 @@ export type Session = {
   /** بیشترین زمانی که اپ دیده است؛ برای تشخیص عقب‌بردن ساعت گوشی */
   maxSeenAt: number;
   graceDays: number;
+  /** تعداد مکتب‌هایی که این حساب اجازهٔ ثبت داخل اپ دارد (فقط مدیر پنل آن را زیاد می‌کند) */
+  maxMaktabs: number;
   contact: string;
   mustChange: boolean;
+  /** جدیدترین نسخهٔ APK و لینک دانلودش */
+  latestVersion?: string;
+  downloadUrl?: string;
+  /** بستهٔ به‌روزرسانی آنلاین (بدون نصب APK) */
+  ota?: { version: string; minNative: string; url: string; size: number; notes: string };
   lock?: { code: string; message: string };
   lastSyncAt?: number;
 };

@@ -49,6 +49,7 @@ export default function AccountCard({ className, onNotice }: { className: string
         <div className={row}><span className="text-slate-500">مکتب</span><b className="text-left">{session.schoolName}</b></div>
         <div className={row}><span className="text-slate-500">شهرستان</span><b className="text-left">{session.cityName}</b></div>
         <div className={row}><span className="text-slate-500">نام کاربری</span><b dir="ltr">{session.username}</b></div>
+        <div className={row}><span className="text-slate-500">تعداد مکتب مجاز</span><b>{fa(session.maxMaktabs)}</b></div>
         <div className={row}>
           <span className="text-slate-500">پایان اشتراک</span>
           <b className="text-left">{jalaliFromYmd(session.expiresAt)}{left !== null ? ` (${fa(left)} روز مانده)` : ''}</b>

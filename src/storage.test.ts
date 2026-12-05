@@ -14,3 +14,24 @@ describe('اعتبارسنجی یکپارچگی اطلاعات',()=>{
 });
 
 describe('مهاجرت مقدار کل حفظ',()=>{it('کل قرآن را به بازه جزء ۱ تا ۳۰ تبدیل می‌کند',()=>{const migrated=migrateV2({version:2,schools:[{id:'m',name:'مکتب',type:'hifz'}],students:[{id:'s',schoolId:'m',firstName:'علی',lastName:'رضایی'}],enrollments:[],records:[{studentId:'s',year:'1405-1406',subjectId:'03',amount:{kind:'all'},scores:{}}],settings:{}});expect(migrated.records[0]?.amount).toEqual({kind:'hifz',rows:[{juz:1,toJuz:30}]});expect(validData(migrated)).toBe(true)});});
+
+describe('مقدار روخوانی و حفظ با جزء برعکس', () => {
+  const raw = {version:2,schools:[{id:'m',name:'مکتب',city:'',halqeh:'',teacher:'',type:'hifz',code:''}],students:[{id:'s',schoolId:'m',firstName:'علی',lastName:'رضایی',father:'حسن',className:'الف',grade:'',birth:'',studentCode:''}],enrollments:[{studentId:'s',year:'1404-1405',programId:'hifz9'}],records:[{studentId:'s',year:'1404-1405',subjectId:'03',amount:{kind:'range',from:1,to:5},scores:{first:18,second:19}}],settings:{passing:10,method:'average',field:'عمومی مکاتب',showRank:true,onlyComplete:false,dark:false,parts:Array(9).fill('متن قدیمی'),subjectSettings:{'01':{units:1,includeInAverage:true},'02':{units:1,includeInAverage:true},'03':{units:1,includeInAverage:true},'04':{units:1,includeInAverage:true},'05':{units:1,includeInAverage:true}}}};
+  const withAmount = (amount: unknown) => {
+    const migrated = migrateV2(raw);
+    const record = migrated.records[0];
+    if (record) record.amount = amount as never;
+    return migrated;
+  };
+
+  it('بازهٔ برعکس (جزء ۳۰ تا ۲۰) با «تا صفحه» پذیرفته می‌شود', () => {
+    expect(validData(withAmount({ kind: 'hifz', rows: [{ juz: 30, toJuz: 20, toPage: 395 }] }))).toBe(true);
+    expect(validData(withAmount({ kind: 'hifz', rows: [{ juz: 1, toJuz: 5, toPage: 90 }] }))).toBe(true);
+  });
+
+  it('جزء یا صفحهٔ بیرون از محدوده هنوز رد می‌شود', () => {
+    expect(validData(withAmount({ kind: 'hifz', rows: [{ juz: 31 }] }))).toBe(false);
+    expect(validData(withAmount({ kind: 'hifz', rows: [{ juz: 1, toJuz: 31 }] }))).toBe(false);
+    expect(validData(withAmount({ kind: 'hifz', rows: [{ juz: 1, toPage: 605 }] }))).toBe(false);
+  });
+});
