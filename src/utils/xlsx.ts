@@ -126,6 +126,10 @@ export type XlsxOptions = {
   orientation?: 'portrait' | 'landscape';
   /** Short signature text (e.g. "مسئول شهرستان: نام") printed at the bottom of every page. */
   footerNote?: string;
+  /** ردیف عنوان گروه (هدر دوطبقه) درست بالای `headerRow`؛ مثل هدر استایل می‌گیرد و در هر صفحهٔ چاپ تکرار می‌شود. */
+  groupRow?: number;
+  /** ادغام‌های اضافه؛ شمارهٔ ردیف از ۱ و شمارهٔ ستون از ۰ شروع می‌شود. */
+  extraMerges?: { fromRow: number; fromColumn: number; toRow: number; toColumn: number }[];
 };
 
 function safeHex(value: string | undefined, fallback: string): string {
@@ -155,6 +159,8 @@ export function createXlsx({
   accent,
   orientation,
   footerNote,
+  groupRow,
+  extraMerges = [],
 }: XlsxOptions): Blob {
   const safeSheetName = sheetName.replace(/[\\/?*:[\]]/g, ' ').trim().slice(0, 31) || 'Sheet1';
   const maxColumns = Math.max(1, ...rows.map((row) => row.length));
@@ -166,8 +172,8 @@ export function createXlsx({
   // Style ids: 0 text, 1 title, 2 meta, 3 header, 4 data, 5 data (zebra), 6 number, 7 number (zebra)
   const sheetRows = rows.map((row, rowIndex) => {
     const isTitle = rowIndex === 0;
-    const isHeader = rowIndex + 1 === headerRow;
-    const isMeta = !isTitle && rowIndex + 1 < headerRow;
+    const isHeader = rowIndex + 1 === headerRow || rowIndex + 1 === groupRow;
+    const isMeta = !isTitle && !isHeader && rowIndex + 1 < headerRow;
     const zebraRow = rowIndex % 2 === 0;
     const cells = row.map((value, columnIndex) => {
       const address = `${columnName(columnIndex)}${rowIndex + 1}`;
@@ -178,7 +184,9 @@ export function createXlsx({
       const text = xmlEscape(value);
       return `<c r="${address}" s="${style}" t="inlineStr"><is><t xml:space="preserve">${text}</t></is></c>`;
     }).join('');
-    const height = isTitle ? 34 : isHeader ? 36 : isMeta ? 24 : 26;
+    // سلول‌های چندخطی (مثل «مقدار» درس) ارتفاع ردیف را متناسب با تعداد خط بالا می‌برند.
+    const lines = isTitle || isHeader || isMeta ? 1 : Math.max(1, ...row.map((value) => (typeof value === 'string' ? value.split('\n').length : 1)));
+    const height = isTitle ? 34 : isHeader ? (groupRow === undefined ? 36 : 28) : isMeta ? 24 : Math.min(300, Math.max(26, lines * 14 + 8));
     return `<row r="${rowIndex + 1}" ht="${height}" customHeight="1">${cells}</row>`;
   }).join('');
   const widths = Array.from({ length: maxColumns }, (_, index) => {
@@ -197,12 +205,15 @@ export function createXlsx({
       if (rowIndex + 1 < headerRow && row.length === 1) merges.push(`<mergeCell ref="A${rowIndex + 1}:${lastColumn}${rowIndex + 1}"/>`);
     });
   }
+  for (const range of extraMerges) {
+    merges.push(`<mergeCell ref="${columnName(range.fromColumn)}${range.fromRow}:${columnName(range.toColumn)}${range.toRow}"/>`);
+  }
   const mergeXml = merges.length ? `<mergeCells count="${merges.length}">${merges.join('')}</mergeCells>` : '';
   const pageOrientation = orientation ?? (maxColumns > 7 ? 'landscape' : 'portrait');
   const quotedSheet = `'${safeSheetName.replaceAll("'", "''")}'`;
   const definedNames = [
     hasData ? `<definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">${xmlEscape(quotedSheet)}!$A$${headerRow}:$${lastColumn}$${maxRows}</definedName>` : '',
-    `<definedName name="_xlnm.Print_Titles" localSheetId="0">${xmlEscape(quotedSheet)}!$${headerRow}:$${headerRow}</definedName>`,
+    `<definedName name="_xlnm.Print_Titles" localSheetId="0">${xmlEscape(quotedSheet)}!$${groupRow ?? headerRow}:$${headerRow}</definedName>`,
   ].join('');
   const font = (extra: string) => `<font>${extra}<name val="Tahoma"/><family val="2"/><charset val="178"/></font>`;
   const align = (horizontal: string, wrap = true) => `<alignment horizontal="${horizontal}" vertical="center"${wrap ? ' wrapText="1"' : ''} readingOrder="2"/>`;

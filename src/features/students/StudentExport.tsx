@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { FileSpreadsheet, Printer, RotateCcw, Search, Users } from 'lucide-react';
 import type { Data, Signature, Student, SubjectId } from '../../domain';
 import { digits, fa, normalize, signatureOf, subjects, subjectsFor, today, yearLabel } from '../../domain';
-import { calculate, calculateTerm, ranks, scopeLabels, termLabels, type TermScope } from '../../utils/calc';
+import { amountText, calculate, calculateTerm, ranks, scopeLabels, termLabels, type TermScope } from '../../utils/calc';
 import SignatureEditor from '../../components/SignatureEditor';
 import { createXlsx } from '../../utils/xlsx';
 import { printCurrentDocument, saveFile } from '../../lib/platform';
@@ -18,6 +18,8 @@ type Props = {
 
 type BaseColumn = 'row' | 'firstName' | 'lastName' | 'father' | 'grade' | 'className' | 'studentCode' | 'birth';
 type SortMode = 'class' | 'name' | 'grade';
+/** یک ستون خروجی؛ `group` نام درس (عنوان بالای ستون‌ها در هدر دوطبقه)، `width` نسبت عرض در جدول و `excel` عرض ستون در فایل Excel است. */
+type OutputColumn = { header: string; align: 'right' | 'center'; width: number; excel: number; amount?: boolean; group?: string };
 
 type TemplateId = 'official' | 'islamic' | 'modern' | 'classic' | 'minimal';
 type OrientationPref = 'auto' | 'portrait' | 'landscape';
@@ -53,13 +55,13 @@ function tint(hex: string, amount: number): string {
 
 type Prefs = {
   templateId: TemplateId; orientation: OrientationPref; density: Density;
-  bismillah: boolean; signatures: boolean; chips: boolean; includeScores: boolean; includeSummary: boolean; scope: TermScope;
+  bismillah: boolean; signatures: boolean; chips: boolean; includeScores: boolean; includeAmount: boolean; includeSummary: boolean; scope: TermScope;
   columns: Record<BaseColumn, boolean>; reportTitle: string;
 };
 const PREFS_KEY = 'maktab-export-prefs-v2';
 const defaultPrefs: Prefs = {
   templateId: 'official', orientation: 'auto', density: 'normal', bismillah: true, signatures: true, chips: true,
-  includeScores: false, includeSummary: true, scope: 'all', reportTitle: 'فهرست دانش‌آموزان',
+  includeScores: false, includeAmount: false, includeSummary: true, scope: 'all', reportTitle: 'فهرست دانش‌آموزان',
   columns: { row: true, firstName: true, lastName: true, father: true, grade: true, className: true, studentCode: true, birth: true },
 };
 function loadPrefs(): Prefs {
@@ -73,6 +75,8 @@ function loadPrefs(): Prefs {
     return merged;
   } catch { return defaultPrefs; }
 }
+
+const cellClass = (column?: OutputColumn) => [column?.align === 'center' ? 'cell-num' : '', column?.amount ? 'amount-cell' : ''].filter(Boolean).join(' ');
 
 const fieldClass = 'mt-1 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm dark:border-slate-700 dark:bg-slate-950';
 const panelClass = 'rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900';
@@ -107,7 +111,7 @@ export default function StudentExport({ data, defaultSchoolId, defaultYear, onSc
   const [selectedSubjects, setSelectedSubjects] = useState<SubjectId[]>(['01', '02', '03', '06']);
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
-  const { templateId, orientation: orientationPref, density, bismillah, signatures, chips, includeScores, includeSummary, scope, columns, reportTitle } = prefs;
+  const { templateId, orientation: orientationPref, density, bismillah, signatures, chips, includeScores, includeAmount, includeSummary, scope, columns, reportTitle } = prefs;
   const signature = signatureOf(data.settings);
   const termResult = (student: Student) => (scope === 'all' ? calculate(data, student, year) : calculateTerm(data, student, year, scope));
   const update = (patch: Partial<Prefs>) => setPrefs((current) => ({ ...current, ...patch }));
@@ -165,17 +169,28 @@ export default function StudentExport({ data, defaultSchoolId, defaultYear, onSc
 
   const selectedBaseColumns = baseColumns.filter((column) => columns[column.id]);
   const selectedScoreSubjects = subjects.filter((subject) => selectedSubjects.includes(subject.id));
-  const scoreColumnCount = includeScores ? selectedScoreSubjects.length * (scope === 'all' ? 4 : 1) + (includeSummary ? 2 : 0) : 0;
-  const reportColumnCount = selectedBaseColumns.length + scoreColumnCount;
+  const termHeaders = scope === 'all' ? ['اول', 'دوم', 'تابستان', 'نهایی'] : [termLabels[scope]];
+  const outputColumns: OutputColumn[] = [
+    ...selectedBaseColumns.map((column) => ({ header: column.label, align: column.align, excel: column.width, width: column.id === 'lastName' ? 1.5 : column.id === 'row' ? 0.6 : column.id === 'father' || column.id === 'firstName' ? 1.2 : 1 })),
+    ...(includeScores || includeAmount ? selectedScoreSubjects.flatMap((subject): OutputColumn[] => [
+      ...(includeAmount ? [{ header: 'مقدار', group: subject.name, align: 'right' as const, width: 2, excel: 26, amount: true }] : []),
+      ...(includeScores ? termHeaders.map((term) => ({ header: term, group: subject.name, align: 'center' as const, width: scope === 'all' ? 0.65 : 1, excel: scope === 'all' ? 9 : 11 })) : []),
+    ]) : []),
+    ...(includeScores && includeSummary ? [{ header: 'معدل', align: 'center' as const, width: 0.7, excel: 10 }, { header: 'رتبه', align: 'center' as const, width: 0.6, excel: 8 }] : []),
+  ];
+  const reportColumnCount = outputColumns.length;
   const autoOrientation: 'portrait' | 'landscape' = reportColumnCount > 7 ? 'landscape' : 'portrait';
   const printOrientation: 'portrait' | 'landscape' = orientationPref === 'auto' ? autoOrientation : orientationPref;
   const reportFontSize = reportColumnCount > 15 ? '6.5pt' : reportColumnCount > 10 ? '7pt' : reportColumnCount > 7 ? '8pt' : '9pt';
-  const outputColumns: { header: string; align: 'right' | 'center'; width: number }[] = [
-    ...selectedBaseColumns.map((column) => ({ header: column.label, align: column.align, width: column.id === 'lastName' ? 1.5 : column.id === 'row' ? 0.6 : column.id === 'father' || column.id === 'firstName' ? 1.2 : 1 })),
-    ...(includeScores ? selectedScoreSubjects.flatMap((subject) => (scope === 'all' ? ['اول', 'دوم', 'تابستان', 'نهایی'] : [termLabels[scope]]).map((term) => ({ header: `${subject.name} · ${term}`, align: 'center' as const, width: scope === 'all' ? 0.65 : 1 }))) : []),
-    ...(includeScores && includeSummary ? [{ header: 'معدل', align: 'center' as const, width: 0.7 }, { header: 'رتبه', align: 'center' as const, width: 0.6 }] : []),
-  ];
   const outputHeaders = outputColumns.map((column) => column.header);
+  const hasGroups = outputColumns.some((column) => column.group);
+  /** سلول‌های هدر: ستون‌های هر درس زیر یک عنوان مشترک می‌آیند و بقیهٔ ستون‌ها هر دو ردیف هدر را پر می‌کنند. */
+  const headerCells = outputColumns.reduce<{ group?: string; span: number; start: number }[]>((cells, column, index) => {
+    const last = cells[cells.length - 1];
+    if (column.group && last?.group === column.group) last.span += 1;
+    else cells.push({ ...(column.group ? { group: column.group } : {}), span: 1, start: index });
+    return cells;
+  }, []);
   const outputWidthTotal = outputColumns.reduce((sum, column) => sum + column.width, 0) || 1;
 
   /** Cell values for one student. `numeric` gives real numbers for Excel, otherwise Persian-digit text for the sheet. */
@@ -195,14 +210,21 @@ export default function StudentExport({ data, defaultSchoolId, defaultYear, onSc
         case 'birth': values.push(student.birth || ''); break;
       }
     }
-    if (includeScores) {
+    if (includeScores || includeAmount) {
       for (const subject of selectedScoreSubjects) {
         const row = result.rows.find((item) => item.id === subject.id);
-        if (scope === 'all') values.push(num(row?.record?.scores.first), num(row?.record?.scores.second), num(row?.record?.scores.summer), num(row?.score));
-        else values.push(num(row?.score));
+        if (includeAmount) {
+          // دقیقاً همان متنی که در ستون «مقدار» کارنامه چاپ می‌شود؛ بدون مقدار، سلول خالی می‌ماند.
+          const text = row?.record?.amount ? amountText(row.record.amount, subject.id) : '';
+          values.push(text === '—' ? '' : text);
+        }
+        if (includeScores) {
+          if (scope === 'all') values.push(num(row?.record?.scores.first), num(row?.record?.scores.second), num(row?.record?.scores.summer), num(row?.score));
+          else values.push(num(row?.score));
+        }
       }
-      if (includeSummary) values.push(num(result.average), num(rankMap.get(student.id)));
     }
+    if (includeScores && includeSummary) values.push(num(result.average), num(rankMap.get(student.id)));
     return values;
   }
 
@@ -236,15 +258,20 @@ export default function StudentExport({ data, defaultSchoolId, defaultYear, onSc
         [`مکتب: ${reportSchoolName}${reportTeacher ? ` · استاد: ${reportTeacher}` : ''}`],
         [`سال تحصیلی: ${yearLabel(year)} · پایه: ${grade || 'همه'} · کلاس: ${className || 'همه'}${includeScores && scope !== 'all' ? ` · ${termLabels[scope]}` : ''}`],
         [`تاریخ تهیه: ${generatedAt} · تعداد دانش‌آموزان: ${fa(chosenStudents.length)}`],
-        outputHeaders,
+        ...(hasGroups
+          ? [
+            outputColumns.map((column, index) => (column.group ? (outputColumns[index - 1]?.group === column.group ? '' : column.group) : column.header)),
+            outputColumns.map((column) => (column.group ? column.header : '')),
+          ]
+          : [outputHeaders]),
         ...chosenStudents.map((student, index) => studentValues(student, index, true)),
       ];
-      const widths = [
-        ...selectedBaseColumns.map((column) => column.width),
-        ...(includeScores ? selectedScoreSubjects.flatMap(() => (scope === 'all' ? [9, 9, 9, 9] : [11])) : []),
-        ...(includeScores && includeSummary ? [10, 8] : []),
-      ];
-      const blob = createXlsx({ rows, columnWidths: widths, sheetName: 'فهرست دانش‌آموزان', headerRow: 5, freezeRows: 5, accent: template.accent.slice(1), orientation: printOrientation, ...(signatures ? { footerNote: signatureLine(signature) } : {}) });
+      const headerLastRow = hasGroups ? 6 : 5;
+      const groupMerges = headerCells.flatMap((cell) => (cell.group
+        ? (cell.span > 1 ? [{ fromRow: 5, fromColumn: cell.start, toRow: 5, toColumn: cell.start + cell.span - 1 }] : [])
+        : [{ fromRow: 5, fromColumn: cell.start, toRow: 6, toColumn: cell.start }]));
+      const widths = outputColumns.map((column) => column.excel);
+      const blob = createXlsx({ rows, columnWidths: widths, sheetName: 'فهرست دانش‌آموزان', headerRow: headerLastRow, freezeRows: headerLastRow, ...(hasGroups ? { groupRow: 5, extraMerges: groupMerges } : {}), accent: template.accent.slice(1), orientation: printOrientation, ...(signatures ? { footerNote: signatureLine(signature) } : {}) });
       const result = await saveFile(blob, `فهرست-دانش‌آموزان-${year}.xlsx`);
       if (result.cancelled) setNotice('ذخیره لغو شد.');
       else setNotice('');
@@ -333,13 +360,17 @@ export default function StudentExport({ data, defaultSchoolId, defaultYear, onSc
             {baseColumns.map((column) => <label key={column.id} className="option-chip"><input type="checkbox" checked={columns[column.id]} onChange={(event) => { const enabled = Object.values(columns).filter(Boolean).length; if (!event.target.checked && columns[column.id] && enabled === 1) return; update({ columns: { ...columns, [column.id]: event.target.checked } }); }} />{column.label}</label>)}
           </div>
           <label className="mt-4 flex min-h-11 items-center gap-2 border-t border-slate-100 pt-3 text-sm font-bold dark:border-slate-800"><input data-testid="export-include-scores" type="checkbox" checked={includeScores} onChange={(event) => update({ includeScores: event.target.checked })} />درج نمرات در فهرست</label>
-          {includeScores && <div className="mt-2 space-y-3">
+          <label className="flex min-h-11 items-center gap-2 text-sm font-bold"><input data-testid="export-include-amount" type="checkbox" checked={includeAmount} onChange={(event) => update({ includeAmount: event.target.checked })} />درج مقدار درس در فهرست</label>
+          {(includeScores || includeAmount) && <div className="mt-2 space-y-3">
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               {subjects.map((subject) => <label key={subject.id} className="option-chip"><input type="checkbox" checked={selectedSubjects.includes(subject.id)} onChange={(event) => setSelectedSubjects((current) => event.target.checked ? [...current, subject.id] : current.filter((id) => id !== subject.id))} />{subject.name}</label>)}
             </div>
-            {scope !== 'all' && <p className="rounded-xl bg-indigo-50 px-3 py-2 text-xs leading-6 text-indigo-900 dark:bg-indigo-950/40 dark:text-indigo-200">فقط نمرهٔ «{termLabels[scope]}» درج می‌شود؛ معدل و رتبه هم بر پایهٔ همین نوبت حساب می‌شود.</p>}
-            {toggle('افزودن معدل و رتبه معتبر', includeSummary, (value) => update({ includeSummary: value }))}
-            <p className="text-xs leading-6 text-slate-500">نمره‌های ثبت‌نشده خالی می‌مانند. معدل و رتبه فقط وقتی شرایط محاسبه معتبر باشد درج می‌شود.</p>
+            {includeAmount && <p className="text-xs leading-6 text-slate-500">«مقدار» همان مقدار درسی است که در کارنامه چاپ می‌شود؛ برای هر درس انتخاب‌شده یک ستون جدا اضافه می‌شود.</p>}
+            {includeScores && <>
+              {scope !== 'all' && <p className="rounded-xl bg-indigo-50 px-3 py-2 text-xs leading-6 text-indigo-900 dark:bg-indigo-950/40 dark:text-indigo-200">فقط نمرهٔ «{termLabels[scope]}» درج می‌شود؛ معدل و رتبه هم بر پایهٔ همین نوبت حساب می‌شود.</p>}
+              {toggle('افزودن معدل و رتبه معتبر', includeSummary, (value) => update({ includeSummary: value }))}
+              <p className="text-xs leading-6 text-slate-500">نمره‌های ثبت‌نشده خالی می‌مانند. معدل و رتبه فقط وقتی شرایط محاسبه معتبر باشد درج می‌شود.</p>
+            </>}
           </div>}
         </section>
 
@@ -415,9 +446,17 @@ export default function StudentExport({ data, defaultSchoolId, defaultYear, onSc
         <div className="student-list-table-wrap overflow-x-auto">
           <table className={`student-list-table density-${density} w-full border-collapse text-right text-xs sm:text-sm`} style={{ tableLayout: 'fixed', fontSize: reportFontSize }}>
             <colgroup><col className="print-hidden" style={{ width: '8%' }} />{outputColumns.map((column, index) => <col key={`${column.header}-${index}`} style={{ width: `${column.width / outputWidthTotal * 92}%` }} />)}</colgroup>
-            <thead><tr><th className="print-hidden">انتخاب</th>{outputColumns.map((column, index) => <th key={`${column.header}-${index}`} className={column.align === 'center' ? 'cell-num' : ''}>{column.header}</th>)}</tr></thead>
+            <thead>
+              <tr>
+                <th className="print-hidden" rowSpan={hasGroups ? 2 : 1}>انتخاب</th>
+                {headerCells.map((cell) => (cell.group
+                  ? <th key={`g-${cell.start}`} colSpan={cell.span} className="group-head">{cell.group}</th>
+                  : <th key={`h-${cell.start}`} rowSpan={hasGroups ? 2 : 1} className={outputColumns[cell.start]?.align === 'center' ? 'cell-num' : ''}>{outputColumns[cell.start]?.header}</th>))}
+              </tr>
+              {hasGroups && <tr>{outputColumns.map((column, index) => (column.group ? <th key={`s-${index}`} className="cell-num">{column.header}</th> : null))}</tr>}
+            </thead>
             <tbody>
-              {filteredStudents.map((student, index) => { const isSelected = selectedIds.has(student.id); const selectedIndex = chosenPositions.get(student.id) ?? index; return <tr key={student.id} data-selected={isSelected ? 'true' : 'false'}><td className="print-hidden text-center"><input aria-label={`انتخاب ${student.firstName} ${student.lastName}`} type="checkbox" checked={isSelected} onChange={(event) => setSelectedIds((current) => { const next = new Set(current); if (event.target.checked) next.add(student.id); else next.delete(student.id); return next; })} /></td>{studentValues(student, selectedIndex).map((value, cellIndex) => <td key={`${student.id}-${cellIndex}`} className={outputColumns[cellIndex]?.align === 'center' ? 'cell-num' : ''}>{value === '' ? '—' : value}</td>)}</tr>; })}
+              {filteredStudents.map((student, index) => { const isSelected = selectedIds.has(student.id); const selectedIndex = chosenPositions.get(student.id) ?? index; return <tr key={student.id} data-selected={isSelected ? 'true' : 'false'}><td className="print-hidden text-center"><input aria-label={`انتخاب ${student.firstName} ${student.lastName}`} type="checkbox" checked={isSelected} onChange={(event) => setSelectedIds((current) => { const next = new Set(current); if (event.target.checked) next.add(student.id); else next.delete(student.id); return next; })} /></td>{studentValues(student, selectedIndex).map((value, cellIndex) => <td key={`${student.id}-${cellIndex}`} className={cellClass(outputColumns[cellIndex])}>{value === '' ? '—' : value}</td>)}</tr>; })}
               {!filteredStudents.length && <tr><td colSpan={Math.max(1, outputHeaders.length + 1)} className="py-8 text-center text-slate-500">دانش‌آموزی برای نمایش پیدا نشد.</td></tr>}
             </tbody>
           </table>

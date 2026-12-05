@@ -105,10 +105,16 @@
 .student-list-table.density-compact th, .student-list-table.density-compact td { padding-top: 2px; padding-bottom: 2px; }
 .student-list-table.density-relaxed th, .student-list-table.density-relaxed td { padding-top: 9px; padding-bottom: 9px; }
 .student-list-table td.cell-num, .student-list-table th.cell-num { text-align: center; }
+.student-list-table td.amount-cell { white-space: pre-line; }
 @media print {
   .lh-logo, .lh-logo-fallback { width: 15mm; height: 15mm; }
   .student-list-table.density-compact th, .student-list-table.density-compact td { padding: .5mm .8mm !important; }
   .student-list-table.density-relaxed th, .student-list-table.density-relaxed td { padding: 2.3mm .8mm !important; }
   .student-list-print { border: 0 !important; padding: 0 !important; }
   .lh-footer { margin-top: 3mm; }
+}
+
+.student-list-table th.group-head { background: var(--tpl-line, #b9c4d3); text-align: center; }
+@media print {
+  .student-list-table th.group-head { background: var(--tpl-line, #b9c4d3) !important; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 }

@@ -62,4 +62,33 @@ describe('ساخت فایل Excel واقعی', () => {
     const raw = new TextDecoder().decode(new Uint8Array(await blob.arrayBuffer()));
     expect(raw).toContain('<oddFooter>&amp;R مسئول شهرستان/بخش: رضایی &amp;&amp; فرزندان&amp;C');
   });
+
+  it('ردیف‌های چندخطی مثل «مقدار» درس را بلندتر از ردیف معمولی می‌سازد', async () => {
+    const blob = createXlsx({ rows: [['عنوان'], ['نام', 'مقدار'], ['علی', 'جزء ۱\nجزء ۲\nجزء ۳'], ['رضا', 'جزء ۱']], headerRow: 2, freezeRows: 2 });
+    const raw = new TextDecoder().decode(new Uint8Array(await blob.arrayBuffer()));
+    expect(raw).toContain('<row r="3" ht="50" customHeight="1">');
+    expect(raw).toContain('<row r="4" ht="26" customHeight="1">');
+  });
+
+  it('هدر دوطبقه را با ادغام سلول، فیلتر روی ردیف دوم و تکرار هر دو ردیف در چاپ می‌سازد', async () => {
+    const blob = createXlsx({
+      rows: [['عنوان'], ['مشخصات'], ['نام', 'حفظ', '', 'معدل'], ['', 'مقدار', 'اول', ''], ['علی', 'جزء ۱', 18, 18]],
+      headerRow: 4,
+      freezeRows: 4,
+      groupRow: 3,
+      extraMerges: [
+        { fromRow: 3, fromColumn: 0, toRow: 4, toColumn: 0 },
+        { fromRow: 3, fromColumn: 1, toRow: 3, toColumn: 2 },
+        { fromRow: 3, fromColumn: 3, toRow: 4, toColumn: 3 },
+      ],
+    });
+    const raw = new TextDecoder().decode(new Uint8Array(await blob.arrayBuffer()));
+    expect(raw).toContain('mergeCell ref="A3:A4"');
+    expect(raw).toContain('mergeCell ref="B3:C3"');
+    expect(raw).toContain('mergeCell ref="D3:D4"');
+    expect(raw).toContain('autoFilter ref="A4:D5"');
+    expect(raw).toContain('$3:$4');
+    expect(raw).toContain('<row r="3" ht="28" customHeight="1">');
+    expect(raw).toContain('<row r="4" ht="28" customHeight="1">');
+  });
 });
